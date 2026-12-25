@@ -1683,6 +1683,20 @@ const MUSCLE_TO_REGION = {
 
 /* ============================= PROGRAMS ============================= */
 const PROGRAMS = [
+ /* Two days that simply take turns. `alternate` counts sessions across weeks,
+    so three days a week gives A-B-A, then B-A-B. */
+ {id:'simple_30',brand:'NT',name:'SIMPLE 30 A/B',tagline:'Strength & conditioning \u00b7 30 min \u00b7 one or two bells',weeks:8,daysPerWeek:3,level:'intermediate',
+  alternate:true,progression:'flat',minSession:0,goals:['build_muscle','build_strength','conditioning'],sessionMin:[28,35],
+  desc:'Nothing to remember: a strength day and a conditioning day that take turns. Squat, clean & press, row and push-ups on A; swings and thrusters on the clock on B, then push-ups and windmills. Reach the top of the range and the weight or the reps go up.',
+  templates:[
+   {name:'A \u00b7 Strength',format:'superset',warmupMin:5,mainMin:24,rounds:3,
+    repScheme:{goblet_squat:[8,12],clean_press:[6,12],one_arm_row:[10,15],push_up:[8,15]},
+    pairs:[['goblet_squat','clean_press'],['one_arm_row','push_up']]},
+   {name:'B \u00b7 Conditioning',format:'emom',warmupMin:5,mainMin:12,totalMinutes:12,
+    repScheme:{kb_swing:[15,20],kb_thruster:[5,8]},
+    pattern:['kb_swing','kb_thruster'],
+    finisher:{name:'Push & Mill',format:'amrap',totalMinutes:8,round:[{ex:'push_up',target:10},{ex:'windmill',target:'5/side'}],note:'About three unhurried rounds. Eyes on the bell in the windmill.'}},
+  ]},
  /* ---------------- NT STRENGTH & SIZE — the house series ----------------
     Three days a week (four with two bells), every day in a different mode so
     no two sessions feel alike: A is heavy straight sets, B is supersets for
@@ -2191,7 +2205,7 @@ PROGRAMS.forEach(function(p){ (p.templates||[]).forEach(function(t){ trimEmomTai
 const PROG_BY_ID = Object.fromEntries(PROGRAMS.map(p=>[p.id,p]));
 
 /* ============================= STORAGE ============================= */
-const BUILD = '2026-10-18c';   // shown in Profile, so "did the update land?" has an answer
+const BUILD = '2026-12-25a';   // shown in Profile, so "did the update land?" has an answer
 /* The brand is fixed; the category is the part that changes when the app
    grows past kettlebells. The storage key keeps its old name on purpose —
    renaming it would orphan every set already logged on the phone. */
@@ -3175,8 +3189,12 @@ function oneBellVersion(t){
   if(out.finisher) out.finisher = fix(out.finisher);
   return out;
 }
+function templateIndex(program, week, idx){
+  const n = program.alternate ? (week-1)*program.daysPerWeek + idx : idx;
+  return n % program.templates.length;
+}
 function buildWorkoutInstance(program, week, idx){
-  let tmpl = program.templates[idx % program.templates.length];
+  let tmpl = program.templates[templateIndex(program, week, idx)];
   if(!program.needsPair && !(STATE.profile && STATE.profile.pairs)) tmpl = oneBellVersion(tmpl);
   const ph = weekPhase(program, week);
   const w = Object.assign({}, tmpl, {
@@ -9805,10 +9823,10 @@ function heatVerdict(entries, sets, fmtN){
     const days = {};
     entries.forEach(function(h){ if(h.programId===pid && h.workoutIndex!=null) days[(h.week||0)+'-'+h.workoutIndex] = h; });
     const done = Object.keys(days).length;
-    const nameOf = function(i){ return T[i % T.length].name; };
+    const nameOf = function(i, w){ return T[templateIndex(P, w||1, i)].name; };
     if(HEAT_RANGE===0){
       const wk = Math.max.apply(null, Object.keys(days).map(function(k){ return +k.split('-')[0]; }).concat([0]));
-      const left = []; for(let i=0;i<d;i++) if(!days[wk+'-'+i]) left.push(nameOf(i));
+      const left = []; for(let i=0;i<d;i++) if(!days[wk+'-'+i]) left.push(nameOf(i, wk));
       if(!left.length) return note('ok', '<b>Balanced.</b> All '+d+' days of '+esc(P.name)+' done — the plan spreads the work over the week.');
       return note('ok', '<b>On plan.</b> '+esc(P.name)+' spreads the work over '+d+' days. Still to come this week: '+esc(left.join(', '))+'.');
     }
@@ -9816,7 +9834,7 @@ function heatVerdict(entries, sets, fmtN){
     if(done >= need) return note('ok', '<b>Balanced.</b> Every planned day done — '+esc(P.name)+' covers each group over the week.');
     if(HEAT_RANGE===2){
       const wk = Math.max.apply(null, Object.keys(days).map(function(k){ return +k.split('-')[0]; }).concat([0]));
-      const miss = []; for(let i=0;i<d;i++) if(!days[wk+'-'+i]) miss.push(nameOf(i));
+      const miss = []; for(let i=0;i<d;i++) if(!days[wk+'-'+i]) miss.push(nameOf(i, wk));
       return note('warn', '<b>'+done+' of '+d+' days.</b> '+(miss.length ? esc(miss.join(', '))+' didn’t happen, so the groups it trains got less than the plan gives them.' : 'One day short of the plan.'));
     }
     return note('warn', '<b>'+done+' of '+need+' planned days.</b> The plan is balanced over a full week — the missed days are where groups fall short.');
