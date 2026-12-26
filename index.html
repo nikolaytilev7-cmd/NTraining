@@ -1694,7 +1694,7 @@ const PROGRAMS = [
     pairs:[['goblet_squat','clean_press'],['one_arm_row','push_up']]},
    {name:'B \u00b7 Conditioning',format:'emom',warmupMin:5,mainMin:12,totalMinutes:12,
     repScheme:{kb_swing:[15,20],kb_thruster:[5,8]},
-    pattern:['kb_swing','kb_thruster'],
+    pattern:['kb_swing','kb_thruster','kb_thruster'],
     finisher:{name:'Push & Mill',format:'amrap',totalMinutes:8,round:[{ex:'push_up',target:10},{ex:'windmill',target:'5/side'}],note:'About three unhurried rounds. Eyes on the bell in the windmill.'}},
   ]},
  /* ---------------- NT STRENGTH & SIZE — the house series ----------------
@@ -2205,7 +2205,7 @@ PROGRAMS.forEach(function(p){ (p.templates||[]).forEach(function(t){ trimEmomTai
 const PROG_BY_ID = Object.fromEntries(PROGRAMS.map(p=>[p.id,p]));
 
 /* ============================= STORAGE ============================= */
-const BUILD = '2026-12-25a';   // shown in Profile, so "did the update land?" has an answer
+const BUILD = '2026-12-26a';   // shown in Profile, so "did the update land?" has an answer
 /* The brand is fixed; the category is the part that changes when the app
    grows past kettlebells. The storage key keeps its old name on purpose —
    renaming it would orphan every set already logged on the phone. */
@@ -6928,7 +6928,32 @@ function doneSegments(){
   if(w.format==='for_time') return SESSION.ftDone ? (w.ladder||[]).length : SESSION.rung;
   return 0;
 }
-function overallPct(){ return Math.min(100, Math.round(doneSegments()/totalSegments()*100)); }
+/* The bar is split by minutes into warm-up, main and finisher, so the fill has
+   to count the whole session the same way, not just the part on screen. */
+function partFraction(key){
+  const w = SESSION.workout;
+  if(key==='warmup'){
+    const n = warmItems().length, r = SESSION._warmRun;
+    return n ? (r ? r.idx : (SESSION._warmIdx||0))/n : 0;
+  }
+  if(SESSION.phase==='finisher_intro') return 0;
+  if(w.format==='amrap' && !SESSION.amrapDone){
+    const all = (w.totalMinutes||5)*60;
+    return SESSION.timeLeft!=null ? (all-SESSION.timeLeft)/all : 0;
+  }
+  return doneSegments()/totalSegments();
+}
+function overallPct(){
+  const order = {warmup:0,main:1,finisher:2}, cur = currentModuleKey();
+  let done = 0, tot = 0;
+  workoutModules(SESSION.workout).forEach(function(m){
+    const min = m.min||1;
+    tot += min;
+    if(order[m.key] < order[cur]) done += min;
+    else if(m.key===cur) done += min*Math.max(0, Math.min(1, partFraction(m.key)));
+  });
+  return tot ? Math.min(100, Math.round(done/tot*100)) : 0;
+}
 
 function renderActiveWorkout(){
   if(!SESSION) return shell('<p>No active session.</p>','home');
